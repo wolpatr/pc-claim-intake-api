@@ -1,14 +1,30 @@
-# Public study quiz and timed exam
+# Public study quiz, timed exam, and live coding
 
-The project's public webpages are the static study quiz and timed exam in [`quiz/`](../quiz/),
-published to GitHub Pages:
+The project's public webpages are the static study quiz, timed exam, and live coding page in
+[`quiz/`](../quiz/), published to GitHub Pages:
 
 - Study quiz: **https://wolpatr.github.io/pc-claim-intake-api/**
 - Timed exam: **https://wolpatr.github.io/pc-claim-intake-api/exam.html**
+- Live coding and debugging (Java): **https://wolpatr.github.io/pc-claim-intake-api/live.html**
 
 Only the quiz pages are published. The interview simulator, the claims API, and any server code
-are not part of the Pages site. Both pages stay plain HTML/CSS/JS with no network requests, and
-neither has a field where a visitor enters an API key.
+stay off the Pages site. The study quiz and timed exam stay plain HTML/CSS/JS and make no network
+requests. None of the pages has a field for a visitor API key.
+
+## Live coding page
+
+`live.html` compiles and runs real Java in the browser with CheerpJ 5.0. The first **Run tests**
+click downloads the Java runtime (several MB) from `cjrtnc.leaningtech.com`; the browser caches it
+for later runs. The visitor's Java source and the bundled tests stay in the browser. The page has
+no analytics, accounts, AI, or API-key field.
+
+The page is a practice tool. The hidden tests ship inside the page and are visible in DevTools.
+It scores with the same rubric as the local simulator and offers a download fallback (a ZIP with
+the sources, tests, reference, and local `javac`/`java` commands).
+
+CheerpJ is used under its Community licence for this personal, non-commercial learning site, with
+the required "Built with CheerpJ" credit. Commercial or company-branded use needs its own licence;
+see <https://cheerpj.com/docs/licensing>.
 
 ## One-time setup (captain)
 
@@ -27,9 +43,10 @@ After a workflow run finishes, open:
 
 **https://wolpatr.github.io/pc-claim-intake-api/**
 
-The quiz should load at that root, and the exam at `/exam.html`, using the shared
-`styles.css`, `questions.js`, and the page's own CSS/JS from the same address. The first
-deployment can take a minute or two to become reachable.
+The quiz should load at that root, the exam at `/exam.html`, and live coding at
+`/live.html`, using the shared `styles.css`, `questions.js`, the live scenario bundle, and
+each page's own CSS/JS from the same address. The first live coding run then downloads the
+CheerpJ runtime from its CDN. The first deployment can take a minute or two to become reachable.
 
 ## Rerun a failed deployment
 

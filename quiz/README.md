@@ -24,8 +24,9 @@ breakdown for every topic, every missed question with the bank's explanation, an
 tailored remediation plan with a focused retake of exactly the missed questions. It
 needs no server and makes no network requests.
 
-Validate the bank and the exam page with `node quiz/validate.mjs`. Run the real-browser
-check with `node quiz/browser-check.mjs` when `chrome-devtools-axi` is installed.
+Validate the bank with `node quiz/validate.mjs`. Run the real-browser check, which
+exercises the exam page end to end, with `node quiz/browser-check.mjs` when
+`chrome-devtools-axi` is installed.
 
 ## How to use it
 

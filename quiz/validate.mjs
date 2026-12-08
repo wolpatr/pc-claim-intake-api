@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const data = require("./questions.js");
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 const errors = [];
 
@@ -135,6 +139,120 @@ if (!data || typeof data !== "object") {
     }
   }
 }
+
+function readQuizFile(name) {
+  const file = path.join(here, name);
+  if (!existsSync(file)) {
+    fail(`${name} is missing`);
+    return null;
+  }
+  return readFileSync(file, "utf8");
+}
+
+function requireIncludes(fileName, text, needles) {
+  for (const needle of needles) {
+    if (!text.includes(needle)) {
+      fail(`${fileName} must include ${JSON.stringify(needle)}`);
+    }
+  }
+}
+
+function forbidIncludes(fileName, text, needles) {
+  for (const needle of needles) {
+    if (text.includes(needle)) {
+      fail(`${fileName} must not include ${JSON.stringify(needle)}`);
+    }
+  }
+}
+
+function checkExam() {
+  const html = readQuizFile("exam.html");
+  const css = readQuizFile("exam.css");
+  const js = readQuizFile("exam.js");
+  const indexHtml = readQuizFile("index.html");
+  const sharedStyles = readQuizFile("styles.css");
+
+  if (html) {
+    requireIncludes("exam.html", html, [
+      'href="styles.css"',
+      'href="exam.css"',
+      'src="questions.js"',
+      'src="exam.js"',
+      'href="index.html"',
+      'name="examMinutes"',
+      'id="startExamBtn"',
+      'id="examTimerValue"',
+      'id="examPrevBtn"',
+      'id="examPauseBtn"',
+      'id="examNextBtn"',
+      'id="examSubmitBtn"',
+      'id="examReportBody"',
+      'id="examRetakeMissedBtn"',
+      'id="examResultAnnouncement"',
+      'aria-live="polite"'
+    ]);
+    forbidIncludes("exam.html", html, [
+      "http://",
+      "https://",
+      "apiKey",
+      "api-key",
+      "API key"
+    ]);
+    if (!/Take the study quiz/i.test(html)) {
+      fail("exam.html must link back to the study quiz");
+    }
+  }
+
+  if (indexHtml) {
+    requireIncludes("index.html", indexHtml, ['href="exam.html"', "Take the timed exam"]);
+  }
+
+  if (css) {
+    requireIncludes("exam.css", css, ["prefers-reduced-motion"]);
+    forbidIncludes("exam.css", css, ["http://", "https://"]);
+  }
+
+  if (sharedStyles) {
+    requireIncludes("styles.css", sharedStyles, ["prefers-color-scheme: dark"]);
+  }
+
+  if (js) {
+    requireIncludes("exam.js", js, [
+      "window.QuizData",
+      "DEFAULT_EXAM_COUNT = 20",
+      "DEFAULT_EXAM_MINUTES = 25",
+      "Strong hire signal",
+      "Solid, with gaps",
+      "Developing",
+      "Needs another pass",
+      "topicBreakdown",
+      "visibilitychange",
+      "document.hidden",
+      "performance.now",
+      "scoreExam"
+    ]);
+    forbidIncludes("exam.js", js, [
+      "fetch(",
+      "XMLHttpRequest",
+      "sendBeacon",
+      "http://",
+      "https://",
+      "localStorage"
+    ]);
+    if (/id:\s*["']project-01["']/.test(js) || /prompt:\s*["']/.test(js)) {
+      fail("exam.js must reuse questions.js instead of duplicating the question bank");
+    }
+  }
+
+  if (data && Array.isArray(data.questions) && data.questions.length < 20) {
+    fail("the question bank needs at least 20 questions for the timed exam");
+  }
+  if (data && Array.isArray(data.topics) && data.topics.length < 8) {
+    fail("the question bank needs all eight topics for the timed exam");
+  }
+}
+
+checkExam();
 
 if (errors.length) {
   console.error(`Validation failed with ${errors.length} problem(s):`);

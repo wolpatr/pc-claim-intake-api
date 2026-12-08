@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="A timed, scored claim-intake exam that runs entirely in the browser with no server or network.">
+  <title>Claim Intake Timed Exam</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="exam.css">
+</head>
+<body>
+  <a class="skip-link" href="#app">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <p class="eyebrow">pc-claim-intake-api</p>
+      <h1>Claim Intake Timed Exam</h1>
+      <p class="lede">Twenty questions balanced across all eight topics. No hints and no answers until you submit; the report explains every miss and builds a focused retake. It runs entirely in your browser with no server or network.</p>
+      <p class="header-link"><a class="btn" href="index.html">Take the study quiz instead</a></p>
+    </div>
+  </header>
+
+  <main id="app" class="wrap" tabindex="-1">
+    <noscript>
+      <p class="notice">This exam needs JavaScript enabled. It runs entirely from your local files, with no server or network.</p>
+    </noscript>
+
+    <p id="examResultAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+
+    <section id="examSetup" class="screen" aria-labelledby="setupHeading">
+      <div class="panel">
+        <h2 id="setupHeading" tabindex="-1">Start the timed exam</h2>
+        <p class="panel-hint">Twenty unique questions drawn round-robin from every topic. Answers stay hidden until you submit, and you can change an answer until then.</p>
+        <form id="examSetupForm" novalidate>
+          <label class="minutes-field" for="examMinutes">Minutes for this exam
+            <input id="examMinutes" name="examMinutes" type="number" min="5" max="120" step="1" inputmode="numeric" value="25">
+          </label>
+          <p class="panel-hint">Choose between 5 and 120 minutes. The default is 25.</p>
+          <p id="examSetupError" class="setup-error" role="alert" hidden></p>
+          <div class="actions">
+            <button id="startExamBtn" type="submit" class="btn btn-primary">Start exam</button>
+          </div>
+        </form>
+      </div>
+      <p class="back-link"><a href="index.html">Back to the study quiz</a></p>
+    </section>
+
+    <section id="examScreen" class="screen" aria-labelledby="examTitle" hidden>
+      <div class="exam-top">
+        <div>
+          <p class="eyebrow">Timed exam</p>
+          <h2 id="examTitle" tabindex="-1">20-question exam</h2>
+          <p id="examStatusLine" class="panel-hint">Answer every question, then submit. You can change answers until you submit.</p>
+        </div>
+        <div class="exam-timer-card">
+          <span id="examTimerLabel" class="exam-timer-label">Time left</span>
+          <span id="examTimerValue" class="exam-timer" aria-labelledby="examTimerLabel">25:00</span>
+        </div>
+      </div>
+
+      <div class="exam-progress">
+        <span id="examProgressLabel" class="exam-progress-label" aria-live="polite">Question 1 of 20 · 0 answered</span>
+        <div id="examProgressTrack" class="progress" role="progressbar" aria-label="Exam progress" aria-valuemin="0" aria-valuemax="20" aria-valuenow="1">
+          <div id="examProgressBar" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="panel exam-question-card">
+        <fieldset id="examFieldset">
+          <legend id="examLegend" tabindex="-1">Question</legend>
+          <div id="examOptions" class="exam-options"></div>
+        </fieldset>
+        <p id="examQuestionMeta" class="panel-hint"></p>
+      </div>
+
+      <div class="exam-nav">
+        <button id="examPrevBtn" type="button" class="btn btn-quiet">Previous</button>
+        <button id="examPauseBtn" type="button" class="btn btn-quiet">Pause</button>
+        <button id="examNextBtn" type="button" class="btn btn-quiet">Next</button>
+        <button id="examSubmitBtn" type="button" class="btn btn-primary">Submit exam</button>
+        <button id="examExitBtn" type="button" class="btn btn-quiet">Exit exam</button>
+      </div>
+      <p id="examTimerNote" class="panel-hint" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="examReport" class="screen" aria-labelledby="examReportTitle" hidden>
+      <div class="exam-report-head">
+        <p class="eyebrow">Timed exam</p>
+        <h2 id="examReportTitle" tabindex="-1">Exam result</h2>
+      </div>
+      <div id="examReportBody"></div>
+      <div class="actions exam-report-actions">
+        <button id="examRetakeMissedBtn" type="button" class="btn btn-primary">Start focused retake</button>
+        <button id="examRetakeAllBtn" type="button" class="btn">Retake full exam</button>
+        <button id="examBackToSetupBtn" type="button" class="btn">Back to start</button>
+        <a class="btn" href="index.html">Study quiz</a>
+      </div>
+      <p class="back-link"><a href="index.html">Back to the study quiz</a></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Works offline from the filesystem. Nothing is uploaded and no score leaves this browser. <a href="index.html">Back to the study quiz</a>.</p>
+    </div>
+  </footer>
+
+  <script src="questions.js"></script>
+  <script src="exam.js"></script>
+</body>
+</html>

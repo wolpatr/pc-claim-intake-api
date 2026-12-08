@@ -14,6 +14,19 @@ Open `quiz/index.html` in a modern browser. That is the whole install.
 You can double-click the file, or use the browser's File > Open menu. Scores are
 saved in that browser's `localStorage`; nothing is uploaded anywhere.
 
+## Timed exam
+
+Open `quiz/exam.html`, or follow **Take the timed exam** from the study quiz. It is a
+timed, scored exam built from the same `questions.js` bank: 20 unique questions drawn
+round-robin from all eight topics, a default 25-minute timer you can change before
+starting, and client-side scoring. The report shows the grade, a correct/total
+breakdown for every topic, every missed question with the bank's explanation, and a
+tailored remediation plan with a focused retake of exactly the missed questions. It
+needs no server and makes no network requests.
+
+Validate the bank and the exam page with `node quiz/validate.mjs`. Run the real-browser
+check with `node quiz/browser-check.mjs` when `chrome-devtools-axi` is installed.
+
 ## How to use it
 
 1. Choose one topic or **Mixed set**.

@@ -58,6 +58,8 @@ Validation (`400`), unknown-claim (`404`), and malformed-JSON (`400`) responses 
 
 A separate offline quiz for self-testing this project and the study plan lives in
 [`quiz/`](quiz/README.md). Open `quiz/index.html` in a browser; it needs no build or server.
+It is also published to GitHub Pages at <https://wolpatr.github.io/pc-claim-intake-api/>; see
+[`docs/public-quiz.md`](docs/public-quiz.md) for the one-time Pages setup.
 
 ## Interview simulator
 

@@ -136,6 +136,17 @@ if (!data || typeof data !== "object") {
   }
 }
 
+function checkExamBank() {
+  if (data && Array.isArray(data.questions) && data.questions.length < 20) {
+    fail("the question bank needs at least 20 questions for the timed exam");
+  }
+  if (data && Array.isArray(data.topics) && data.topics.length < 8) {
+    fail("the question bank needs all eight topics for the timed exam");
+  }
+}
+
+checkExamBank();
+
 if (errors.length) {
   console.error(`Validation failed with ${errors.length} problem(s):`);
   for (const error of errors) {

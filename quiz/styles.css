@@ -119,6 +119,14 @@ a {
   color: var(--muted);
 }
 
+.header-link {
+  margin: 16px 0 0;
+}
+
+.header-link .btn {
+  width: auto;
+}
+
 main {
   padding-top: 26px;
   padding-bottom: 56px;

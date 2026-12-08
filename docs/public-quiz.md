@@ -1,13 +1,14 @@
-# Public study quiz
+# Public study quiz and timed exam
 
-The project's public webpage is the static study quiz in [`quiz/`](../quiz/), published to
-GitHub Pages:
+The project's public webpages are the static study quiz and timed exam in [`quiz/`](../quiz/),
+published to GitHub Pages:
 
-**https://wolpatr.github.io/pc-claim-intake-api/**
+- Study quiz: **https://wolpatr.github.io/pc-claim-intake-api/**
+- Timed exam: **https://wolpatr.github.io/pc-claim-intake-api/exam.html**
 
-Only the quiz is published. The interview simulator, the claims API, and any server code are
-not part of the Pages site. The quiz stays plain HTML/CSS/JS with no network requests, and it
-has no field where a visitor enters an API key.
+Only the quiz pages are published. The interview simulator, the claims API, and any server code
+are not part of the Pages site. Both pages stay plain HTML/CSS/JS with no network requests, and
+neither has a field where a visitor enters an API key.
 
 ## One-time setup (captain)
 
@@ -26,8 +27,9 @@ After a workflow run finishes, open:
 
 **https://wolpatr.github.io/pc-claim-intake-api/**
 
-The quiz should load at that root and use `styles.css`, `app.js`, and `questions.js` from the
-same address. The first deployment can take a minute or two to become reachable.
+The quiz should load at that root, and the exam at `/exam.html`, using the shared
+`styles.css`, `questions.js`, and the page's own CSS/JS from the same address. The first
+deployment can take a minute or two to become reachable.
 
 ## Rerun a failed deployment
 

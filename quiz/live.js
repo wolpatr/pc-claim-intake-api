@@ -271,6 +271,7 @@
       return item.id === id;
     })[0];
     if (!scenario) return;
+    var hadScenario = Boolean(state.scenario);
     cancelActiveRun();
     if (state.scenario && state.scenario.id !== id) {
       saveCurrentDraft();
@@ -316,6 +317,12 @@
     els.clarifyLog.textContent = "";
     els.clarifyInput.value = "";
     els.debrief.hidden = true;
+    if (hadScenario) {
+      clearNode(els.consoleOutput);
+      els.consoleStatus.textContent = "Idle";
+      els.runtimeStatus.textContent = "";
+      els.runtimeStatus.classList.remove("warn");
+    }
 
     loadEditorForPhase();
     renderAll();
@@ -1104,16 +1111,14 @@
     }
     els.debrief.hidden = true;
     state.debriefVisible = false;
+    state.phaseStartedAt = Date.now();
     if (changeFailed) {
       state.phaseIndex = 3;
-      state.phaseStartedAt = Date.now();
-      writeDraft(state.scenario.id, "change", els.editor.value);
+      loadEditorForPhase();
     } else {
       state.phaseIndex = 2;
-      state.phaseStartedAt = Date.now();
-      var implement = state.savedImplement !== null && state.savedImplement !== undefined
-        ? state.savedImplement
-        : readDraft(state.scenario.id, "implement");
+      var implement = readDraft(state.scenario.id, "implement");
+      if (implement === null || implement === undefined) implement = state.savedImplement;
       els.editor.value = implement !== null && implement !== undefined ? implement : state.scenario.starterCode;
     }
     renderAll();

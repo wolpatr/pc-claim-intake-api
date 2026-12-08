@@ -67,6 +67,7 @@
     savedImplement: null,
     runBusy: false,
     runSeq: 0,
+    runEpoch: 0,
     worker: null,
     activeRun: null,
     debriefVisible: false,
@@ -149,14 +150,6 @@
 
   function currentPhase() {
     return phases()[state.phaseIndex].key;
-  }
-
-  function activePhaseKeys() {
-    return phases().filter(function (phase) {
-      return phase.key !== "debrief";
-    }).map(function (phase) {
-      return phase.key;
-    });
   }
 
   function roundTypeLabel(roundType) {
@@ -278,6 +271,7 @@
       return item.id === id;
     })[0];
     if (!scenario) return;
+    cancelActiveRun();
     if (state.scenario && state.scenario.id !== id) {
       saveCurrentDraft();
     }
@@ -381,6 +375,7 @@
     var list = phases();
     var next = list[state.phaseIndex + 1];
     els.nextPhaseBtn.hidden = phase === "debrief";
+    els.nextPhaseBtn.disabled = state.runBusy;
     els.nextPhaseBtn.textContent = next && next.key !== "debrief" ? "Next: " + next.label : "Finish & debrief";
     els.runBtn.disabled = state.runBusy || phase === "debrief";
     els.debriefBtn.disabled = state.runBusy || phase === "debrief";
@@ -453,7 +448,7 @@
   }
 
   function advancePhase() {
-    if (!state.scenario || state.phaseIndex >= 4) return;
+    if (!state.scenario || state.phaseIndex >= 4 || state.runBusy) return;
     ensureTimerStarted();
     accumulatePhase();
     var next = phases()[state.phaseIndex + 1];
@@ -474,7 +469,7 @@
   }
 
   function previousPhase() {
-    if (!state.scenario || state.phaseIndex <= 0) return;
+    if (!state.scenario || state.phaseIndex <= 0 || state.runBusy) return;
     accumulatePhase();
     state.phaseIndex = state.phaseIndex >= 4 ? 3 : state.phaseIndex - 1;
     state.phaseStartedAt = Date.now();
@@ -486,7 +481,7 @@
   }
 
   function finishExercise() {
-    if (!state.scenario) return;
+    if (!state.scenario || state.runBusy) return;
     ensureTimerStarted();
     accumulatePhase();
     state.timerRunning = false;
@@ -525,38 +520,19 @@
     };
   }
 
-  function efficiencyRatio() {
-    if (!state.scenario) return 0;
-    var keys = activePhaseKeys();
-    var budget = keys.reduce(function (sum, key) {
-      return sum + ((state.scenario.phaseTimes && state.scenario.phaseTimes[key]) || 0) * 60;
-    }, 0);
-    var elapsed = keys.reduce(function (sum, key) {
-      return sum + (state.elapsed[key] || 0);
-    }, 0);
-    if (state.timerRunning && state.phaseStartedAt && state.phaseIndex < 4) {
-      elapsed += (Date.now() - state.phaseStartedAt) / 1000;
-    }
-    if (budget <= 0) return 0;
-    var over = Math.max(0, elapsed - budget);
-    return Math.max(0, 1 - over / budget);
-  }
-
   function scoreSession() {
     var baseRatio = ratio(state.baseRun);
     var changeRatio = ratio(state.changeRun);
     var expectedTopics = Math.max(1, (state.scenario.clarifyingQuestions || []).length);
     var clarifyRatio = Math.min(1, Object.keys(state.clarifyMatched).length / expectedTopics);
     var hintRatio = HINT_SCORES[Math.min(state.hintsUsed, HINT_SCORES.length - 1)];
-    var efficiency = efficiencyRatio();
     var evidence = els.editor.value + "\n" + state.diagnosisText;
     var diagnosisText = state.diagnosisText;
     var sources = {
       tests: baseRatio,
       change: changeRatio,
       clarify: clarifyRatio,
-      hints: hintRatio,
-      efficiency: efficiency
+      hints: hintRatio
     };
 
     var criteria = (state.scenario.rubric || []).map(function (item) {
@@ -601,7 +577,6 @@
       changeRatio: changeRatio,
       clarifyRatio: clarifyRatio,
       hintRatio: hintRatio,
-      efficiency: efficiency,
       diagnosis: state.scenario.roundType === "debugging"
         ? keywordCoverage(diagnosisText, state.scenario.diagnosis ? state.scenario.diagnosis.keywords : [])
         : null
@@ -813,6 +788,20 @@
     active.resolve(outcome);
   }
 
+  function cancelActiveRun() {
+    state.runEpoch += 1;
+    if (state.activeRun) {
+      finishActive(state.activeRun, { cancelled: true });
+      if (state.worker) {
+        state.worker.terminate();
+        state.worker = null;
+      }
+      setRuntimeStatus("Ready.", false);
+    }
+    state.runBusy = false;
+    if (els.runBtn) els.runBtn.textContent = "Run tests";
+  }
+
   function armTimeout(active, phase) {
     active.phase = phase;
     clearTimeout(active.timer);
@@ -919,6 +908,9 @@
     }
     ensureTimerStarted();
     saveCurrentDraft();
+    var scenarioId = state.scenario.id;
+    state.runEpoch += 1;
+    var epoch = state.runEpoch;
     var set = currentPhase() === "change" ? "change" : "base";
     var change = state.scenario.changeRequest;
     var tests = set === "change" ? (change ? change.hiddenTests : []) : state.scenario.hiddenTests;
@@ -945,6 +937,7 @@
     };
 
     executeRequest(request).then(function (outcome) {
+      if (epoch !== state.runEpoch || !state.scenario || state.scenario.id !== scenarioId) return;
       state.runBusy = false;
       els.runBtn.textContent = "Run tests";
       if (set === "change") state.changeRun = outcome;
@@ -1084,7 +1077,7 @@
   }
 
   function retryWithReference() {
-    if (!state.scenario) return;
+    if (!state.scenario || state.runBusy) return;
     state.savedImplement = null;
     els.editor.value = state.scenario.referenceSolution || state.scenario.starterCode;
     state.phaseIndex = 3;
@@ -1100,7 +1093,7 @@
   }
 
   function retryFailedTests() {
-    if (!state.scenario) return;
+    if (!state.scenario || state.runBusy) return;
     var changeFailed = state.changeRun && state.changeRun.compiled
       && state.changeRun.results.some(function (test) { return !test.passed; });
     var baseFailed = state.baseRun && state.baseRun.compiled
@@ -1109,19 +1102,28 @@
       announce("Run the tests first; a failed suite gives the retry a target.");
       return;
     }
-    state.phaseIndex = changeFailed ? 3 : 2;
-    state.phaseStartedAt = Date.now();
-    writeDraft(state.scenario.id, currentPhase(), els.editor.value);
-    state.savedImplement = null;
-    renderAll();
     els.debrief.hidden = true;
     state.debriefVisible = false;
+    if (changeFailed) {
+      state.phaseIndex = 3;
+      state.phaseStartedAt = Date.now();
+      writeDraft(state.scenario.id, "change", els.editor.value);
+    } else {
+      state.phaseIndex = 2;
+      state.phaseStartedAt = Date.now();
+      var implement = state.savedImplement !== null && state.savedImplement !== undefined
+        ? state.savedImplement
+        : readDraft(state.scenario.id, "implement");
+      els.editor.value = implement !== null && implement !== undefined ? implement : state.scenario.starterCode;
+    }
+    renderAll();
     runTests();
   }
 
   function restartExercise() {
     if (!state.scenario) return;
     if (!window.confirm("Restart this exercise and clear its saved draft?")) return;
+    cancelActiveRun();
     removeStorage(draftKey(state.scenario.id, "implement"));
     removeStorage(draftKey(state.scenario.id, "change"));
     removeStorage(diagnosisKey(state.scenario.id));
@@ -1151,6 +1153,7 @@
   }
 
   function backToExercise() {
+    if (!state.scenario || state.runBusy) return;
     if (state.phaseIndex >= 4) {
       state.phaseIndex = 3;
       state.phaseStartedAt = Date.now();

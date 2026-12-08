@@ -48,9 +48,9 @@ the local interview simulator:
 - Compilation and execution happen in a Web Worker. If a test loops forever, a
   timeout stops the worker and the page stays responsive. The console shows
   PASS/FAIL/TIMEOUT and the captured Java output.
-- Scoring mirrors the simulator: base and change tests, clarification coverage,
-  hint use, time efficiency, and (for debugging) diagnosis keyword coverage use the
-  scenario rubric and the same grade bands.
+- Scoring uses the scenario rubric and grade bands: base and change tests,
+  clarification coverage, hint use, and diagnosis keyword coverage on debugging
+  rounds.
 - Drafts and history use only the `pc-claim-live.*` `localStorage` keys. The debrief
   shows the rubric, tests, diagnosis score, reference solution, and a focused retry.
 - **Download this exercise** builds a ZIP with the sources, tests, reference,
@@ -71,10 +71,10 @@ CheerpJ is used under its Community licence for this personal, non-commercial
 learning site with the "Built with CheerpJ" credit; commercial use needs its own
 licence.
 
-Validate the live page and its scenario data with
+Validate the live scenario data and download bundle with
 `node quiz/validate-live.mjs`. Run its real-browser check, which compiles both
-scenarios through CheerpJ, with `node quiz/browser-check-live.mjs` when
-`chrome-devtools-axi` is installed.
+scenarios through CheerpJ and exercises the page, with
+`node quiz/browser-check-live.mjs` when `chrome-devtools-axi` is installed.
 
 ## How to use it
 

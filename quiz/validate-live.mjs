@@ -6,24 +6,19 @@
  *   node quiz/validate-live.mjs
  *
  * It checks the scenario contract (two end-to-end rounds, tests, change
- * request, reference, rubric, hints, diagnosis), the page structure and local
- * script wiring, privacy/licence wording, the absence of an API-key field, the
- * worker's CheerpJ/javac/exit-code contract, and the downloadable ZIP contents.
+ * request, reference, rubric, hints, diagnosis) and the downloadable ZIP
+ * contents. The page's behavior, including the Java fixtures compiling and
+ * running in the browser, is covered by quiz/browser-check-live.mjs.
  */
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import path from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const scenarios = require("./live-scenarios.js");
 const download = require("./live-download.js");
 
 const errors = [];
 const checks = [];
-const read = (name) => readFileSync(path.join(here, name), "utf8");
 
 function fail(message) {
   errors.push(message);
@@ -36,11 +31,6 @@ function check(name, condition, detail) {
 
 function nonEmpty(value) {
   return typeof value === "string" && value.trim().length > 0;
-}
-
-function checkJavaClass(code, className, where) {
-  check(`${where}: declares class ${className}`, new RegExp(`\\bclass\\s+${className}\\b`).test(code));
-  check(`${where}: has a static main`, /public\s+static\s+void\s+main\s*\(/.test(code));
 }
 
 function checkScenario(scenario, index) {
@@ -61,10 +51,8 @@ function checkScenario(scenario, index) {
   check(`${where}: has a problem statement`, nonEmpty(scenario.problemStatement));
   check(`${where}: fileName ends with .java`, nonEmpty(scenario.fileName) && scenario.fileName.endsWith(".java"), scenario.fileName);
   check(`${where}: starterCode is non-empty`, nonEmpty(scenario.starterCode));
-  check(`${where}: starterCode contains its file's class`, new RegExp(`\\bclass\\s+${String(scenario.fileName).replace(/\.java$/, "")}\\b`).test(scenario.starterCode || ""));
   check(`${where}: has examples`, Array.isArray(scenario.examples) && scenario.examples.length > 0);
   check(`${where}: has testSupport`, nonEmpty(scenario.testSupport));
-  check(`${where}: testSupport declares TestSupport`, /\bclass\s+TestSupport\b/.test(scenario.testSupport || ""));
   check(`${where}: has hints`, Array.isArray(scenario.hints) && scenario.hints.length > 0);
   check(`${where}: hints are non-empty strings`, (scenario.hints || []).every(nonEmpty));
   check(`${where}: has a referenceSolution`, nonEmpty(scenario.referenceSolution));
@@ -86,7 +74,6 @@ function checkScenario(scenario, index) {
     check(`${testWhere}: className is unique`, !classNames.has(test.className), test.className);
     classNames.add(test.className);
     check(`${testWhere}: has code`, nonEmpty(test.code));
-    if (nonEmpty(test.className) && nonEmpty(test.code)) checkJavaClass(test.code, test.className, testWhere);
   });
 
   check(`${where}: has a changeRequest`, scenario.changeRequest && typeof scenario.changeRequest === "object");
@@ -104,7 +91,6 @@ function checkScenario(scenario, index) {
       check(`${testWhere}: className is unique`, !changeNames.has(test.className), test.className);
       changeNames.add(test.className);
       check(`${testWhere}: has code`, nonEmpty(test.code));
-      if (nonEmpty(test.className) && nonEmpty(test.code)) checkJavaClass(test.code, test.className, testWhere);
     });
   }
 
@@ -198,68 +184,7 @@ function checkZip(scenario) {
   check(`${where}: entry names match the bundle`, expected.every((name) => names.includes(name)));
 }
 
-function checkStructure() {
-  const html = read("live.html");
-  const js = read("live.js");
-  const css = read("live.css");
-  const worker = read("live-worker.js");
-  const index = read("index.html");
-
-  [
-    "announcement", "privacyNote", "scenarioPicker", "workspace", "editor", "runBtn",
-    "consoleOutput", "debrief", "downloadBtn", "downloadPickerBtn", "runtimeNotice",
-    "runtimeSpinner", "clarifyForm", "diagnosisInput", "referenceSolution", "historyList"
-  ].forEach((id) => {
-    check(`live.html has #${id}`, html.includes(`id="${id}"`));
-  });
-
-  check("live.html loads styles.css", /href="styles\.css"/.test(html));
-  check("live.html loads live.css", /href="live\.css"/.test(html));
-  check("live.html loads live-scenarios.js", /src="live-scenarios\.js"/.test(html));
-  check("live.html loads live-download.js", /src="live-download\.js"/.test(html));
-  check("live.html loads live.js", /src="live\.js"/.test(html));
-  check("live.html makes no third-party script request", !/<script[^>]+src="https?:/i.test(html));
-  const fields = Array.from(html.matchAll(/<(?:input|textarea)\b[^>]*>/gi), (match) => match[0]);
-  check("live.html has no API-key field", !fields.some((field) => /type="password"|(?:name|id|placeholder)="[^"]*(?:key|secret|token)/i.test(field)));
-  check("live.html says there is no key field", /no API-key field/i.test(html));
-  check("live.html credits CheerpJ", html.includes("Built with CheerpJ"));
-  check("live.html links the CheerpJ licence", html.includes("cheerpj.com/docs/licensing"));
-  check("live.html states source stays in the browser", /stay in this browser/i.test(html));
-  check("live.html discloses the CDN request", html.includes("cjrtnc.leaningtech.com"));
-  check("live.html says hidden tests are visible", /hidden tests are visible/i.test(html));
-  check("live.html says AI stays off", /AI stays off/i.test(html));
-  check("live.html links back to the quiz", /href="index\.html"/.test(html));
-  check("live.html links the timed exam", /href="exam\.html"/.test(html));
-  check("live.css defines the editor layout", /#editor\s*\{/.test(css));
-  check("live.css has a mobile layout", /@media \(max-width: 520px\)/.test(css));
-  check("live.css supports dark mode through tokens", /var\(--surface\)/.test(css));
-
-  check("live.js uses namespaced storage", js.includes('pc-claim-live.'));
-  check("live.js persists drafts and history", js.includes("localStorage") && js.includes("history"));
-  check("live.js has no service worker", !/serviceWorker/.test(js));
-  check("live.js makes no network fetch for source", !/\bfetch\s*\(/.test(js) && !/XMLHttpRequest/.test(js));
-  check("live.js loads no CDN itself", !js.includes("cjrtnc.leaningtech.com"));
-  check("live.js creates the worker", js.includes('new Worker("live-worker.js")'));
-  check("live.js enforces timeouts", js.includes("RUN_TIMEOUT_MS") && js.includes("terminate()"));
-  check("live.js scores hints and time", js.includes("HINT_SCORES") && js.includes("efficiencyRatio"));
-  check("live.js scores diagnosis keywords", js.includes("keywordCoverage") && js.includes("diagnosis"));
-
-  check("worker loads CheerpJ 5.0 from the CDN", worker.includes("https://cjrtnc.leaningtech.com/5.0/loader.js"));
-  check("worker initializes Java 17", /cheerpjInit\(\{\s*version:\s*17/.test(worker));
-  check("worker compiles with javac", worker.includes("com.sun.tools.javac.Main"));
-  check("worker uses --release 17", worker.includes('"--release"') && worker.includes('"17"'));
-  check("worker generates a runner per test", worker.includes("Runner_") && worker.includes("runnerSource"));
-  check("worker catches Throwable", /catch\s*\(\s*Throwable/.test(worker));
-  check("worker exits 1 on failure", worker.includes("System.exit(1)"));
-  check("worker writes TestSupport", worker.includes("TestSupport.java"));
-  check("worker captures Java output", worker.includes("console") && worker.includes("captured"));
-
-  check("quiz/index.html links the live page", /href="live\.html"/.test(index));
-  check("quiz/index.html names the live page", /Live coding/i.test(index));
-}
-
 checkScenarios();
-checkStructure();
 if (scenarios && Array.isArray(scenarios.scenarios)) {
   scenarios.scenarios.forEach((scenario) => {
     checkZip(scenario);
@@ -271,5 +196,5 @@ if (errors.length) {
   for (const error of errors) console.error(`  - ${error}`);
   process.exitCode = 1;
 } else {
-  console.log(`OK: ${checks.length} live-page checks passed across ${scenarios.scenarios.length} scenarios.`);
+  console.log(`OK: ${checks.length} live-scenario checks passed across ${scenarios.scenarios.length} scenarios.`);
 }

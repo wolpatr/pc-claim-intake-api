@@ -80,6 +80,7 @@ node quiz/validate.mjs
 The check fails (nonzero exit) on duplicate topic or question ids, unknown
 topics, a missing topic name or prompt, an empty explanation, a multiple-choice
 question that does not have exactly four options, an out-of-range answer index,
-malformed true/false options or answers, and a topic with fewer than 10
-questions or without at least one multiple-choice and one true/false question.
-Run it after editing questions.
+malformed true/false options or answers, a topic with fewer than 10 questions
+or without at least one multiple-choice and one true/false question, and a bank
+with fewer than 20 questions or fewer than eight topics (the timed exam needs
+both). Run it after editing questions.

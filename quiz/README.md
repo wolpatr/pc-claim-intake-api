@@ -7,6 +7,10 @@ design, Agile, Git, REST, and testing & CI.
 It is plain HTML, CSS, and JavaScript. There is no build step, no server, and no
 network access.
 
+The study quiz and timed exam stay self-contained. The optional live coding page
+is the exception: its first run downloads the CheerpJ Java runtime from the
+leaningtech CDN, as described below.
+
 ## Run it
 
 Open `quiz/index.html` in a modern browser. That is the whole install.
@@ -27,6 +31,50 @@ needs no server and makes no network requests.
 Validate the bank with `node quiz/validate.mjs`. Run the real-browser check, which
 exercises the exam page end to end, with `node quiz/browser-check.mjs` when
 `chrome-devtools-axi` is installed.
+
+## Live coding and debugging
+
+Open `quiz/live.html`, or follow **Live coding (Java)** from the study quiz. It is a
+browser-side practice page for the same beginner coding and debugging exercises as
+the local interview simulator:
+
+- **Find the newest claim** (coding) and **Fix a claim status filter** (debugging),
+  each with a starter, `TestSupport`, the base tests, a change request with its own
+  tests, hints, a rubric, and a reference solution.
+- The first **Run tests** click lazy-loads CheerpJ 5.0 from
+  `https://cjrtnc.leaningtech.com/5.0/loader.js`, then compiles with
+  `javac --release 17` and runs each test with a generated runner. The runtime
+  (several MB) downloads once; later runs use the browser cache.
+- Compilation and execution happen in a Web Worker. If a test loops forever, a
+  timeout stops the worker and the page stays responsive. The console shows
+  PASS/FAIL/TIMEOUT and the captured Java output.
+- Scoring uses the scenario rubric and grade bands: base and change tests,
+  clarification coverage, hint use, and diagnosis keyword coverage on debugging
+  rounds.
+- Drafts and history use only the `pc-claim-live.*` `localStorage` keys. The debrief
+  shows the rubric, tests, diagnosis score, reference solution, and a focused retry.
+- **Download this exercise** builds a ZIP with the sources, tests, reference,
+  `scenario.json`, and a README containing the local `javac --release 17` and
+  `java` commands, plus a pointer to the local simulator.
+
+The page needs an HTTP origin (the published GitHub Pages site or a local server);
+browsers block the worker and CheerpJ's range requests on `file://`. From the
+repository root, a static server with range support is enough; the page's own
+browser check starts one automatically.
+
+Privacy and licence: the visitor's Java source and the tests stay in the browser.
+On first use the page fetches the CheerpJ runtime from the leaningtech CDN, which
+sees the visitor's IP and the page address. The page has no analytics, accounts,
+AI, or API-key field. The hidden tests ship inside the page and are visible. Treat
+the page as a practice tool; proctored assessment has different requirements.
+CheerpJ is used under its Community licence for this personal, non-commercial
+learning site with the "Built with CheerpJ" credit; commercial use needs its own
+licence.
+
+Validate the live scenario data and download bundle with
+`node quiz/validate-live.mjs`. Run its real-browser check, which compiles both
+scenarios through CheerpJ and exercises the page, with
+`node quiz/browser-check-live.mjs` when `chrome-devtools-axi` is installed.
 
 ## How to use it
 

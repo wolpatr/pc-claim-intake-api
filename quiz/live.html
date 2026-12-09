@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Practice Java coding and debugging in your browser. Real javac and Java tests run locally with CheerpJ, and your source stays in the page.">
+  <title>Live Coding and Debugging (Java)</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="live.css">
+</head>
+<body>
+  <a class="skip-link" href="#app">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <p class="eyebrow">pc-claim-intake-api</p>
+      <h1>Live coding &amp; debugging (Java)</h1>
+      <p class="lede">Read a small claim-intake exercise, edit real Java, compile it with <code>javac --release 17</code>, and run the tests without a server. Your source and the tests stay in this browser.</p>
+      <p class="header-link">
+        <a class="btn" href="index.html">Study quiz</a>
+        <a class="btn" href="exam.html">Timed exam</a>
+      </p>
+    </div>
+  </header>
+
+  <main id="app" class="wrap" tabindex="-1">
+    <noscript>
+      <p class="notice">This page needs JavaScript enabled. The Java runtime is downloaded once and runs in your browser; the exercise sources are still readable in the page and can be downloaded.</p>
+    </noscript>
+
+    <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+
+    <section id="privacyNote" class="notice privacy-note" aria-labelledby="privacyHeading">
+      <h2 id="privacyHeading">Privacy and what leaves this page</h2>
+      <ul>
+        <li>Your Java source and the tests stay in this browser. Compiling and running happen in this tab with CheerpJ.</li>
+        <li>On the first run, the CheerpJ runtime (several MB) is downloaded from <code>cjrtnc.leaningtech.com</code>. That CDN sees your IP address and this page's address. The browser caches the runtime for later runs.</li>
+        <li>Drafts and history stay in this browser's <code>localStorage</code>.</li>
+        <li>The hidden tests are visible on this page. They ship with the page for practice, so treat this as a practice tool; proctored or graded assessment has different requirements.</li>
+        <li>AI stays off on this page, and there is no API-key field. A future optional coach would ask for explicit consent before sending any text.</li>
+      </ul>
+    </section>
+
+    <section id="pickerPanel" class="panel" aria-labelledby="pickerHeading">
+      <h2 id="pickerHeading">Choose an exercise</h2>
+      <p class="panel-hint">Two beginner rounds ship here: one coding round and one debugging round. Pick one to begin, or download it to work in a local IDE.</p>
+      <form id="scenarioForm">
+        <fieldset>
+          <legend class="sr-only">Exercise</legend>
+          <div id="scenarioPicker" class="scenario-grid"></div>
+        </fieldset>
+      </form>
+      <p id="scenarioStatus" class="panel-hint" role="status" aria-live="polite"></p>
+      <div class="actions">
+        <button id="downloadPickerBtn" type="button" class="btn">Download the selected exercise</button>
+        <a class="btn btn-quiet" href="index.html">Back to the study quiz</a>
+      </div>
+    </section>
+
+    <section id="workspace" class="screen" hidden aria-labelledby="scenarioTitle">
+      <div class="live-top">
+        <div>
+          <p class="eyebrow" id="roundTypeLabel">Exercise</p>
+          <h2 id="scenarioTitle" tabindex="-1"></h2>
+          <p id="scenarioTagline" class="lede"></p>
+          <p id="scenarioMeta" class="panel-hint"></p>
+        </div>
+        <div class="live-timer-card">
+          <span id="phaseName" class="live-timer-label">Phase</span>
+          <span id="phaseTimer" class="live-timer" aria-label="Time in this phase">0:00</span>
+          <span id="phaseBudget" class="live-timer-budget"></span>
+        </div>
+      </div>
+
+      <ol id="phaseSteps" class="phase-steps" aria-label="Round phases"></ol>
+
+      <div class="live-grid">
+        <section class="panel brief-panel" aria-labelledby="briefHeading">
+          <h2 id="briefHeading">Brief</h2>
+          <div id="problemStatement" class="prose"></div>
+          <div id="reproductionBox" class="repro" hidden>
+            <h3>Reproduction</h3>
+            <p id="reproductionNote"></p>
+          </div>
+          <div id="changeBox" class="change-box" hidden>
+            <h3>Change request</h3>
+            <div id="changeStatement" class="prose"></div>
+          </div>
+          <div class="actions">
+            <button id="nextPhaseBtn" type="button" class="btn btn-primary">Next phase</button>
+            <button id="hintBtn" type="button" class="btn">Request hint</button>
+          </div>
+          <div id="hintLog" class="hint-log" aria-live="polite"></div>
+        </section>
+
+        <section class="panel editor-panel" aria-labelledby="editorHeading">
+          <div class="editor-head">
+            <h2 id="editorHeading">Your Java</h2>
+            <span id="fileLabel" class="file-label"></span>
+          </div>
+          <label class="sr-only" for="editor">Java source file</label>
+          <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+          <div class="actions">
+            <button id="runBtn" type="button" class="btn btn-primary">Run tests</button>
+            <button id="debriefBtn" type="button" class="btn">Finish &amp; debrief</button>
+            <button id="resetBtn" type="button" class="btn btn-quiet">Reset to starter</button>
+            <button id="restoreBtn" type="button" class="btn btn-quiet" hidden>Restore my implementation</button>
+            <button id="downloadBtn" type="button" class="btn">Download this exercise</button>
+          </div>
+          <p class="kbd-hint">Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to run, or <kbd>Alt</kbd>+<kbd>→</kbd> for the next phase. The first run downloads the Java runtime once.</p>
+
+          <div id="runtimeNotice" class="runtime-notice" hidden>
+            <span id="runtimeSpinner" class="spinner" hidden aria-hidden="true"></span>
+            <p>The first run downloads the Java runtime once from the CheerpJ CDN. Your code and the tests stay in this tab.</p>
+          </div>
+          <p id="runtimeStatus" class="panel-hint" role="status" aria-live="polite"></p>
+
+          <section class="console" aria-labelledby="consoleHeading">
+            <div class="console-head">
+              <h3 id="consoleHeading">Test console</h3>
+              <span id="consoleStatus" class="console-status" role="status" aria-live="polite">Idle</span>
+            </div>
+            <div id="consoleOutput" class="console-output" aria-live="polite">
+              <p class="panel-hint">Run the tests to see PASS/FAIL/TIMEOUT and the Java output here.</p>
+            </div>
+          </section>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="clarifyHeading">
+        <h2 id="clarifyHeading">Ask a clarifying question</h2>
+        <p class="panel-hint">Scripted answers only, like the local simulator's offline mode. The answers ship with the page and stay in your browser.</p>
+        <form id="clarifyForm" class="clarify-form">
+          <label for="clarifyInput">Your question</label>
+          <div class="clarify-row">
+            <input id="clarifyInput" name="clarify" type="text" autocomplete="off" placeholder="e.g. What should an empty list return?">
+            <button type="submit" class="btn">Ask</button>
+          </div>
+        </form>
+        <p id="clarifyCounter" class="panel-hint" aria-live="polite"></p>
+        <div id="clarifyLog" class="clarify-log" aria-live="polite"></div>
+      </section>
+
+      <section id="diagnosisPanel" class="panel" aria-labelledby="diagnosisHeading" hidden>
+        <h2 id="diagnosisHeading">Root cause</h2>
+        <p id="diagnosisPrompt" class="panel-hint"></p>
+        <label for="diagnosisInput">Explain the defect and the comparison you will fix</label>
+        <textarea id="diagnosisInput" rows="4" spellcheck="false"></textarea>
+        <p class="panel-hint">This note is scored separately from the fix using the exercise's diagnosis keywords.</p>
+      </section>
+
+      <section id="debrief" class="screen" aria-labelledby="debriefTitle" hidden>
+        <div class="panel score-banner">
+          <p class="eyebrow">Debrief</p>
+          <h2 id="debriefTitle" tabindex="-1">Debrief</h2>
+          <p class="score-line"><span id="scoreValue" class="score-value">0</span><span class="score-max">/100</span></p>
+          <p id="gradeValue" class="score-grade"></p>
+          <p id="debriefSummary" class="panel-hint"></p>
+        </div>
+
+        <div class="panel">
+          <h2>Rubric</h2>
+          <div class="table-wrap">
+            <table class="rubric-table">
+              <thead>
+                <tr><th scope="col">Criterion</th><th scope="col">Weight</th><th scope="col">Earned</th><th scope="col">Status</th></tr>
+              </thead>
+              <tbody id="rubricRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Tests</h2>
+          <div id="debriefTests"></div>
+        </div>
+
+        <div id="diagnosisResultPanel" class="panel" hidden>
+          <h2>Diagnosis</h2>
+          <p id="diagnosisCoverage" class="panel-hint"></p>
+          <p><strong>Strong answer:</strong> <span id="diagnosisStrong"></span></p>
+          <p><strong>Your note:</strong> <span id="diagnosisYourText"></span></p>
+        </div>
+
+        <div class="panel">
+          <h2>Reference solution</h2>
+          <p class="panel-hint">Compare your approach. Loading it into the editor is optional; the tests are still the source of truth.</p>
+          <pre id="referenceSolution" class="code-block"></pre>
+        </div>
+
+        <div class="actions debrief-actions">
+          <button id="referenceBtn" type="button" class="btn btn-primary">Retry with the reference solution</button>
+          <button id="retryFailedBtn" type="button" class="btn">Retry failed tests</button>
+          <button id="retryExerciseBtn" type="button" class="btn">Restart this exercise</button>
+          <button id="backToExerciseBtn" type="button" class="btn">Back to the exercise</button>
+        </div>
+
+        <div class="panel">
+          <h2>History in this browser</h2>
+          <p class="panel-hint">The page keeps the last 20 debriefs in <code>pc-claim-live.*</code> keys in this browser.</p>
+          <ul id="historyList" class="history-list"></ul>
+          <div class="actions">
+            <button id="clearHistoryBtn" type="button" class="btn btn-quiet">Clear history</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="panel fallback-panel" aria-labelledby="fallbackHeading">
+      <h2 id="fallbackHeading">Run it locally instead</h2>
+      <p class="panel-hint">Download the exercise as a ZIP with the starter, TestSupport, every base and change test, the reference solution, a scenario.json, and a README with the exact <code>javac --release 17</code> and <code>java</code> commands. The local interview simulator can also run the same scenarios.</p>
+      <div class="actions">
+        <a class="btn" href="index.html">Study quiz</a>
+        <a class="btn" href="exam.html">Timed exam</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Built with CheerpJ.</strong> CheerpJ is used under its Community licence for this personal, non-commercial learning site. Commercial or company-branded use needs its own licence; see <a href="https://cheerpj.com/docs/licensing" rel="noopener noreferrer">cheerpj.com/docs/licensing</a>.</p>
+      <p>Java source and tests stay in this browser. On first use the page fetches the CheerpJ runtime from the leaningtech CDN. <a href="index.html">Back to the study quiz</a>.</p>
+    </div>
+  </footer>
+
+  <script src="live-scenarios.js"></script>
+  <script src="live-download.js"></script>
+  <script src="live.js"></script>
+</body>
+</html>

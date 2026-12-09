@@ -1,7 +1,7 @@
 /*
  * Live coding scenario data for quiz/live.html.
  *
- * Generated from interview-sim/scenarios/beginner-claim-newest.json and
+ * Bundled from interview-sim/scenarios/beginner-claim-newest.json and
  * beginner-claim-filter-bug.json. The public projection is bundled together
  * with the hidden tests, TestSupport, reference solution, rubric, hints, and
  * (for debugging) the reproduction note and diagnosis keywords.

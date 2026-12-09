@@ -60,7 +60,7 @@ A separate offline quiz for self-testing this project and the study plan lives i
 [`quiz/`](quiz/README.md). Open `quiz/index.html` in a browser; it needs no build or server.
 A timed, scored exam built from the same question bank lives at `quiz/exam.html`. A browser-side
 live coding and debugging page for real Java practice lives at `quiz/live.html`: it lazy-loads
-CheerpJ on first use, compiles and runs the simulator's beginner exercises locally, scores with
+CheerpJ on first use, compiles and runs two of the simulator's beginner exercises locally, scores with
 the same rubric, and offers a download fallback. Its first run fetches the Java runtime from the
 leaningtech CDN; the visitor's source and the tests stay in the browser, and the page keeps AI
 off and has no API-key field. All pages are also published to GitHub Pages at

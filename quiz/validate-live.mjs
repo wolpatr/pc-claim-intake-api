@@ -5,17 +5,35 @@
  * Run from the repository root:
  *   node quiz/validate-live.mjs
  *
- * It checks the scenario contract (two end-to-end rounds, tests, change
- * request, reference, rubric, hints, diagnosis) and the downloadable ZIP
+ * It checks the scenario contract (every coding and debugging round, tests,
+ * change request, reference, rubric, hints, diagnosis) and the downloadable ZIP
  * contents. The page's behavior, including the Java fixtures compiling and
  * running in the browser, is covered by quiz/browser-check-live.mjs.
  */
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
+import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const scenarios = require("./live-scenarios.js");
 const download = require("./live-download.js");
+const scoring = require("./live-scoring.js");
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const scenarioDir = path.join(here, "..", "interview-sim", "scenarios");
+
+function expectedScenarioIds() {
+  const ids = [];
+  for (const file of readdirSync(scenarioDir).filter((name) => name.endsWith(".json")).sort()) {
+    const parsed = JSON.parse(readFileSync(path.join(scenarioDir, file), "utf8"));
+    const roundType = parsed.roundType === "debugging" || parsed.roundType === "design" ? parsed.roundType : "coding";
+    if (roundType === "design") continue;
+    ids.push(parsed.id);
+  }
+  return ids;
+}
 
 const errors = [];
 const checks = [];
@@ -106,9 +124,18 @@ function checkScenario(scenario, index) {
 function checkScenarios() {
   check("live-scenarios exports an object", scenarios && typeof scenarios === "object");
   const list = scenarios && Array.isArray(scenarios.scenarios) ? scenarios.scenarios : [];
-  check("ships at least two scenarios", list.length >= 2, String(list.length));
+  const expected = expectedScenarioIds();
+  check("ships every coding and debugging scenario from interview-sim", list.length === expected.length,
+    `${list.length} live vs ${expected.length} expected`);
+  const liveIds = new Set(list.map((scenario) => scenario && scenario.id).filter(Boolean));
+  expected.forEach((id) => {
+    check(`scenario "${id}" is bundled`, liveIds.has(id));
+  });
   check("ships one coding round", list.some((scenario) => scenario.roundType === "coding"));
   check("ships one debugging round", list.some((scenario) => scenario.roundType === "debugging"));
+  check("ships the full difficulty spread",
+    ["Beginner", "Associate", "Intermediate", "Senior", "Consultant"].every((level) => list.some((scenario) => scenario.difficulty === level)));
+  check("excludes design rounds", list.every((scenario) => scenario.roundType !== "design"));
   const ids = new Set();
   list.forEach((scenario, index) => {
     checkScenario(scenario, index);
@@ -116,6 +143,72 @@ function checkScenarios() {
       check(`scenario id "${scenario.id}" is unique`, !ids.has(scenario.id));
       ids.add(scenario.id);
     }
+  });
+}
+
+function passingRun(tests) {
+  return {
+    compiled: true,
+    results: (tests || []).map((test) => ({ name: test.name, passed: true }))
+  };
+}
+
+function perfectInput(scenario, elapsed) {
+  const clarifyMatched = {};
+  (scenario.clarifyingQuestions || []).forEach((question) => {
+    clarifyMatched[question.id] = true;
+  });
+  const notesKeywords = (scenario.rubric || [])
+    .filter((item) => item.type === "notes")
+    .flatMap((item) => item.keywords || []);
+  const diagnosisKeywords = scenario.diagnosis ? scenario.diagnosis.keywords || [] : [];
+  return {
+    scenario,
+    baseRun: passingRun(scenario.hiddenTests),
+    changeRun: passingRun(scenario.changeRequest && scenario.changeRequest.hiddenTests),
+    clarifyMatched,
+    hintsUsed: 0,
+    evidence: notesKeywords.join(" "),
+    diagnosisText: diagnosisKeywords.join(" "),
+    elapsed: elapsed || {}
+  };
+}
+
+function overBudgetElapsed(scenario) {
+  const elapsed = {};
+  Object.keys(scenario.phaseTimes || {}).forEach((key) => {
+    if (key !== "debrief") elapsed[key] = Number(scenario.phaseTimes[key]) * 60 * 2;
+  });
+  return elapsed;
+}
+
+function checkScoring() {
+  const list = scenarios && Array.isArray(scenarios.scenarios) ? scenarios.scenarios : [];
+  list.forEach((scenario) => {
+    const fast = scoring.scoreSession(perfectInput(scenario, {}));
+    check(`scoring (${scenario.id}): a fast perfect run scores 100`, fast.score === 100, String(fast.score));
+
+    const efficiencyWeight = (scenario.rubric || [])
+      .filter((item) => item.type === "efficiency")
+      .reduce((sum, item) => sum + Number(item.weight || 0), 0);
+    if (!efficiencyWeight) {
+      check(`scoring (${scenario.id}): has no efficiency criterion`, !fast.criteria.some((item) => item.type === "efficiency"));
+      return;
+    }
+
+    const slow = scoring.scoreSession(perfectInput(scenario, overBudgetElapsed(scenario)));
+    const fastEfficiency = fast.criteria.find((item) => item.type === "efficiency");
+    const slowEfficiency = slow.criteria.find((item) => item.type === "efficiency");
+    check(`scoring (${scenario.id}): efficiency is fully earned on a timely run`,
+      Boolean(fastEfficiency) && fastEfficiency.value === 1 && fastEfficiency.met === true, JSON.stringify(fastEfficiency));
+    check(`scoring (${scenario.id}): efficiency is zero when over budget`,
+      Boolean(slowEfficiency) && slowEfficiency.value === 0 && slowEfficiency.met === false, JSON.stringify(slowEfficiency));
+    check(`scoring (${scenario.id}): over budget lowers the score by the efficiency weight`,
+      fast.score - slow.score === efficiencyWeight, `${fast.score} - ${slow.score} vs ${efficiencyWeight}`);
+    const otherFast = fast.criteria.filter((item) => item.type !== "efficiency");
+    const otherSlow = slow.criteria.filter((item) => item.type !== "efficiency");
+    check(`scoring (${scenario.id}): elapsed does not change the other sources`,
+      JSON.stringify(otherFast) === JSON.stringify(otherSlow));
   });
 }
 
@@ -185,6 +278,7 @@ function checkZip(scenario) {
 }
 
 checkScenarios();
+checkScoring();
 if (scenarios && Array.isArray(scenarios.scenarios)) {
   scenarios.scenarios.forEach((scenario) => {
     checkZip(scenario);

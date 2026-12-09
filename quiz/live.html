@@ -43,8 +43,17 @@
 
     <section id="pickerPanel" class="panel" aria-labelledby="pickerHeading">
       <h2 id="pickerHeading">Choose an exercise</h2>
-      <p class="panel-hint">Two beginner rounds ship here: one coding round and one debugging round. Pick one to begin, or download it to work in a local IDE.</p>
+      <p class="panel-hint">Every coding and debugging round from the local simulator ships here, from Beginner to Consultant. Filter by difficulty or topic, pick one to begin, or download it to work in a local IDE.</p>
       <form id="scenarioForm">
+        <div class="picker-filters">
+          <label for="difficultyFilter">Difficulty
+            <select id="difficultyFilter" name="difficultyFilter"></select>
+          </label>
+          <label for="topicFilter">Topic
+            <select id="topicFilter" name="topicFilter"></select>
+          </label>
+          <p id="pickerCount" class="picker-count" role="status" aria-live="polite"></p>
+        </div>
         <fieldset>
           <legend class="sr-only">Exercise</legend>
           <div id="scenarioPicker" class="scenario-grid"></div>
@@ -225,6 +234,7 @@
 
   <script src="live-scenarios.js"></script>
   <script src="live-download.js"></script>
+  <script src="live-scoring.js"></script>
   <script src="live.js"></script>
 </body>
 </html>

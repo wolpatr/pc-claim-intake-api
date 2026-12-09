@@ -35,12 +35,15 @@ exercises the exam page end to end, with `node quiz/browser-check.mjs` when
 ## Live coding and debugging
 
 Open `quiz/live.html`, or follow **Live coding (Java)** from the study quiz. It is a
-browser-side practice page for the same beginner coding and debugging exercises as
-the local interview simulator:
+browser-side practice page for every coding and debugging exercise in the local
+interview simulator, from Beginner to Consultant. Design rounds stay in the
+simulator, not on this page.
 
-- **Find the newest claim** (coding) and **Fix a claim status filter** (debugging),
-  each with a starter, `TestSupport`, the base tests, a change request with its own
-  tests, hints, a rubric, and a reference solution.
+- The picker filters by difficulty (Beginner, Associate, Intermediate, Senior,
+  Consultant) and by topic, and shows each exercise's title and one-line tagline.
+  Every round ships with a starter, `TestSupport`, the base tests, a change request
+  with its own tests, hints, a rubric, and a reference solution. Debugging rounds
+  also show the reproduction note and score the root-cause diagnosis.
 - The first **Run tests** click lazy-loads CheerpJ 5.0 from
   `https://cjrtnc.leaningtech.com/5.0/loader.js`, then compiles with
   `javac --release 17` and runs each test with a generated runner. The runtime
@@ -49,8 +52,8 @@ the local interview simulator:
   timeout stops the worker and the page stays responsive. The console shows
   PASS/FAIL/TIMEOUT and the captured Java output.
 - Scoring uses the scenario rubric and grade bands: base and change tests,
-  clarification coverage, hint use, and diagnosis keyword coverage on debugging
-  rounds.
+  clarification coverage, hint use, time discipline against the phase budgets,
+  and diagnosis keyword coverage on debugging rounds.
 - Drafts and history use only the `pc-claim-live.*` `localStorage` keys. The debrief
   shows the rubric, tests, diagnosis score, reference solution, and a focused retry.
 - **Download this exercise** builds a ZIP with the sources, tests, reference,
@@ -72,8 +75,8 @@ learning site with the "Built with CheerpJ" credit; commercial use needs its own
 licence.
 
 Validate the live scenario data and download bundle with
-`node quiz/validate-live.mjs`. Run its real-browser check, which compiles both
-scenarios through CheerpJ and exercises the page, with
+`node quiz/validate-live.mjs`. Run its real-browser check, which compiles every
+coding and debugging scenario through CheerpJ and exercises the page, with
 `node quiz/browser-check-live.mjs` when `chrome-devtools-axi` is installed.
 
 ## How to use it

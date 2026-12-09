@@ -3,10 +3,11 @@
  * Real-browser check for quiz/live.html, driven through chrome-devtools-axi.
  *
  * It serves quiz/ over HTTP with Range support (CheerpJ needs an HTTP origin),
- * then exercises both scenarios end to end: the starter fails, the reference
- * passes, the change phase runs, the console renders, the debrief and rubric
- * score, the diagnosis keywords count, drafts and history persist, the download
- * bundle builds, keyboard and 320 px layouts work, and no Java source appears
+ * then exercises the page end to end: the picker filters by difficulty and
+ * topic, and every coding and debugging scenario runs through its starter,
+ * reference base suite, change suite, debrief/rubric, and (for debugging)
+ * diagnosis coverage. It also checks the console, drafts and history, the
+ * download bundle, keyboard and 320 px layouts, and that no Java source appears
  * in any network URL.
  *
  * Java runs in the browser through CheerpJ, so the first run downloads several
@@ -19,12 +20,15 @@
 import { execFileSync, execSync, spawn } from "node:child_process";
 import { existsSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+const liveScenarios = require("./live-scenarios.js").scenarios;
 const session = `pc-claim-live-browser-check-${process.pid}`;
 
 const MIME = {
@@ -128,6 +132,9 @@ server.listen(0, "127.0.0.1", () => console.log(server.address().port));
 
 const env = { ...process.env, CHROME_DEVTOOLS_AXI_SESSION: session };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const only = process.env.LIVE_CHECK_ONLY
+  ? new Set(process.env.LIVE_CHECK_ONLY.split(",").map((entry) => entry.trim()).filter(Boolean))
+  : null;
 let failures = 0;
 let checks = 0;
 
@@ -292,6 +299,7 @@ function readPhase() {
     file: document.getElementById("fileLabel").textContent.trim(),
     reproductionHidden: document.getElementById("reproductionBox").hidden,
     diagnosisHidden: document.getElementById("diagnosisPanel").hidden,
+    changeHidden: document.getElementById("changeBox").hidden,
     editorHas: document.getElementById("editor").value.length
   })`);
 }
@@ -330,6 +338,96 @@ function selectScenario(id) {
   }`);
 }
 
+function parsePassing(status) {
+  const match = /(\d+)\/(\d+) passing/.exec(status || "");
+  return match ? { passed: Number(match[1]), total: Number(match[2]) } : null;
+}
+
+function fillDiagnosis(text) {
+  return evalValue(`() => {
+    const input = document.getElementById("diagnosisInput");
+    input.value = ${JSON.stringify(text)};
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    return input.value.length;
+  }`);
+}
+
+async function verifyScenario(meta) {
+  const label = meta.id;
+  check(`${label}: is selectable`, selectScenario(meta.id));
+  const titled = await waitFor(`() => document.getElementById("scenarioTitle").textContent.trim() === ${JSON.stringify(meta.title)}`, 8000);
+  check(`${label}: title renders`, titled === true);
+  const opened = readPhase();
+  check(`${label}: opens ${meta.fileName}`, opened.file === meta.fileName, opened.file);
+  check(`${label}: ${meta.reproduction ? "shows" : "hides"} the reproduction note`, opened.reproductionHidden === !meta.reproduction);
+  check(`${label}: ${meta.diagnosis ? "shows" : "hides"} the diagnosis card`, opened.diagnosisHidden === !meta.diagnosis);
+
+  check(`${label}: starter loads into the editor`, setEditor(scenarioStarter(meta.id)) > 0);
+  const starterRun = await runAndWait(`${label} starter`, 150000);
+  check(`${label}: starter run completes`, !starterRun.timedOutWaiting);
+  check(`${label}: starter compiles`, !/build failed/i.test(starterRun.status) && !starterRun.compileFail, starterRun.compileFail || starterRun.status);
+  const starterPassing = parsePassing(starterRun.status);
+  check(`${label}: starter does not pass every base test`,
+    starterPassing !== null && starterPassing.passed < starterPassing.total, starterRun.compileFail || starterRun.status);
+
+  check(`${label}: reference loads into the editor`, setEditor(scenarioReference(meta.id)) > 0);
+  const baseRun = await runAndWait(`${label} reference base`, 150000);
+  check(`${label}: reference base run completes`, !baseRun.timedOutWaiting);
+  const basePassing = parsePassing(baseRun.status);
+  check(`${label}: reference passes every base test`,
+    basePassing !== null && basePassing.passed === basePassing.total && basePassing.total === meta.baseCount, baseRun.compileFail || baseRun.status);
+
+  click("nextPhaseBtn");
+  click("nextPhaseBtn");
+  click("nextPhaseBtn");
+  const changeReached = await waitFor(`() => !document.getElementById("changeBox").hidden`, 8000);
+  check(`${label}: change phase is reachable`, changeReached === true);
+  check(`${label}: change phase shows ${meta.changeFileName}`, readPhase().file === meta.changeFileName, readPhase().file);
+
+  check(`${label}: reference reloads for the change phase`, setEditor(scenarioReference(meta.id)) > 0);
+  const changeRun = await runAndWait(`${label} reference change`, 150000);
+  check(`${label}: reference change run completes`, !changeRun.timedOutWaiting);
+  const changePassing = parsePassing(changeRun.status);
+  check(`${label}: reference passes every change test`,
+    changePassing !== null && changePassing.passed === changePassing.total && changePassing.total === meta.changeCount, changeRun.compileFail || changeRun.status);
+
+  if (meta.diagnosis) {
+    check(`${label}: diagnosis note accepts text`, fillDiagnosis(meta.keywords.join(" ")) > 0);
+  }
+  click("debriefBtn");
+  const debriefOpened = await waitFor(`() => !document.getElementById("debrief").hidden`, 8000);
+  const debrief = readDebrief();
+  check(`${label}: debrief opens`, debriefOpened === true && !debrief.hidden);
+  check(`${label}: rubric renders ${meta.rubricCount} rows`, debrief.rubric.length === meta.rubricCount, String(debrief.rubric.length));
+  check(`${label}: debrief scores`, /^\d+$/.test(debrief.score), debrief.score);
+  if (meta.efficiencyCriterion) {
+    const row = debrief.rubric.find((item) => item[0] === meta.efficiencyCriterion);
+    check(`${label}: efficiency is scored on a timely run`,
+      Boolean(row) && row[3] === "met" && Number(row[2]) > 0, JSON.stringify(row));
+  }
+  if (meta.diagnosis) {
+    const coverage = /Matched (\d+) of (\d+)/.exec(debrief.diagnosis);
+    check(`${label}: diagnosis keywords cover the note`,
+      debrief.diagnosisHidden === false && coverage !== null
+        && Number(coverage[1]) >= Math.ceil(Number(coverage[2]) * 0.6), debrief.diagnosis);
+  } else {
+    check(`${label}: coding debrief hides the diagnosis panel`, debrief.diagnosisHidden === true);
+  }
+
+  const bundle = evalValue(`() => {
+    const scenario = window.LiveScenarios.scenarios.find((item) => item.id === ${JSON.stringify(meta.id)});
+    const files = window.LiveDownload.buildFiles(scenario).map((file) => file.name);
+    const bytes = window.LiveDownload.buildZip(scenario);
+    return { files, length: bytes.length };
+  }`);
+  const bundleExpected = meta.baseTests.map((name) => `base/${name}.java`)
+    .concat(meta.changeTests.map((name) => `change/${name}.java`),
+      [`base/${meta.fileName}`, `change/${meta.changeFileName}`, `reference/${meta.fileName}`, "scenario.json", "README.md"]);
+  check(`${label}: download bundles both suites and the reference`,
+    bundleExpected.every((name) => bundle.files.includes(name)) && bundle.length > 1000,
+    JSON.stringify(bundle.files));
+}
+
 async function main() {
   const server = await startServer();
   const port = server.port;
@@ -348,6 +446,9 @@ async function main() {
     const initial = evalValue(`() => ({
       title: document.title,
       cards: document.querySelectorAll("#scenarioPicker .scenario-card").length,
+      scenarioCount: window.LiveScenarios.scenarios.length,
+      difficultyOptions: [...document.getElementById("difficultyFilter").options].map((option) => option.value),
+      topicOptions: [...document.getElementById("topicFilter").options].map((option) => option.value),
       privacy: document.getElementById("privacyNote").textContent.replace(/\\s+/g, " "),
       credit: document.querySelector("footer").textContent.replace(/\\s+/g, " "),
       passwordFields: document.querySelectorAll('input[type="password"]').length,
@@ -356,7 +457,7 @@ async function main() {
       serviceWorkerController: "serviceWorker" in navigator ? navigator.serviceWorker.controller : null
     })`);
     check("page title names live coding", /live coding/i.test(initial.title), initial.title);
-    check("two exercises are offered", initial.cards === 2, String(initial.cards));
+    check("every coding and debugging exercise is offered", initial.cards === initial.scenarioCount && initial.scenarioCount >= 15, `${initial.cards} of ${initial.scenarioCount}`);
     check("privacy note says source stays in the browser", /stay in this browser/i.test(initial.privacy));
     check("privacy note discloses the CDN", /cjrtnc\.leaningtech\.com/i.test(initial.privacy));
     check("privacy note says hidden tests are visible", /hidden tests are visible/i.test(initial.privacy));
@@ -368,7 +469,38 @@ async function main() {
     check("CheerpJ is not requested before Run", initial.cdnBeforeRun === 0, String(initial.cdnBeforeRun));
     check("no service worker controls the page", initial.serviceWorkerController === null, String(initial.serviceWorkerController));
 
+    check("difficulty filter offers every level",
+      ["", "Beginner", "Associate", "Intermediate", "Senior", "Consultant"].every((level) => initial.difficultyOptions.includes(level)),
+      JSON.stringify(initial.difficultyOptions));
+    check("topic filter offers topics", initial.topicOptions.length > 2, JSON.stringify(initial.topicOptions.slice(0, 6)));
+
+    const filterCheck = evalValue(`() => {
+      const difficulty = document.getElementById("difficultyFilter");
+      const topic = document.getElementById("topicFilter");
+      const scenarioFor = (id) => window.LiveScenarios.scenarios.find((item) => item.id === id);
+      const cards = () => [...document.querySelectorAll("#scenarioPicker .scenario-card")].map((node) => node.getAttribute("data-scenario"));
+      difficulty.value = "Senior";
+      difficulty.dispatchEvent(new Event("change", { bubbles: true }));
+      const senior = cards();
+      const seniorOk = senior.length > 0 && senior.every((id) => scenarioFor(id).difficulty === "Senior");
+      difficulty.value = "";
+      difficulty.dispatchEvent(new Event("change", { bubbles: true }));
+      const reset = cards().length;
+      const topicValue = topic.options.length > 1 ? topic.options[1].value : "";
+      topic.value = topicValue;
+      topic.dispatchEvent(new Event("change", { bubbles: true }));
+      const topicIds = cards();
+      const topicOk = topicIds.length > 0 && topicIds.every((id) => (scenarioFor(id).topics || []).includes(topicValue));
+      topic.value = "";
+      topic.dispatchEvent(new Event("change", { bubbles: true }));
+      return { senior, seniorOk, reset, topicValue, topicOk, topicIds, restored: cards().length };
+    }`);
+    check("difficulty filter narrows to the chosen level", filterCheck.seniorOk, JSON.stringify(filterCheck.senior));
+    check("clearing the difficulty filter restores every exercise", filterCheck.reset === initial.scenarioCount && filterCheck.restored === initial.scenarioCount, `${filterCheck.reset}, ${filterCheck.restored}`);
+    check("topic filter narrows to the chosen topic", filterCheck.topicOk && filterCheck.topicValue !== "", JSON.stringify({ topic: filterCheck.topicValue, ids: filterCheck.topicIds }));
+
     // Coding round: starter fails.
+    if (!only) {
     check("coding scenario selectable", selectScenario("beginner-claim-newest"));
     await waitFor(`() => !document.getElementById("workspace").hidden`);
     const codingPhase = readPhase();
@@ -546,6 +678,47 @@ async function main() {
     await sleep(300);
     const light = evalValue(`() => ({ matches: matchMedia("(prefers-color-scheme: dark)").matches, background: getComputedStyle(document.body).backgroundColor })`);
     check("light scheme is honoured", !light.matches && light.background === "rgb(244, 247, 250)", JSON.stringify(light));
+    }
+
+    // Every coding and debugging scenario, end to end. Each exercise gets a fresh
+    // worker on the browser-cached CheerpJ runtime so WebAssembly memory is released.
+    const scenarioMeta = liveScenarios.map((scenario) => ({
+      id: scenario.id,
+      title: String(scenario.title).trim(),
+      roundType: scenario.roundType,
+      difficulty: scenario.difficulty,
+      fileName: scenario.fileName,
+      changeFileName: scenario.changeRequest ? scenario.changeRequest.fileName : scenario.fileName,
+      baseCount: scenario.hiddenTests.length,
+      changeCount: scenario.changeRequest ? scenario.changeRequest.hiddenTests.length : 0,
+      rubricCount: scenario.rubric.length,
+      efficiencyCriterion: (scenario.rubric.find((item) => item.type === "efficiency") || {}).criterion || "",
+      reproduction: Boolean(scenario.reproductionNote),
+      diagnosis: Boolean(scenario.diagnosis),
+      keywords: scenario.diagnosis ? scenario.diagnosis.keywords : [],
+      baseTests: scenario.hiddenTests.map((test) => test.className),
+      changeTests: scenario.changeRequest ? scenario.changeRequest.hiddenTests.map((test) => test.className) : []
+    }));
+    const toCheck = only ? scenarioMeta.filter((meta) => only.has(meta.id)) : scenarioMeta;
+    check("browser check covers every coding and debugging scenario",
+      scenarioMeta.length >= 15 && scenarioMeta.every((meta) => meta.roundType === "coding" || meta.roundType === "debugging"),
+      String(scenarioMeta.length));
+    check("browser check iterates the full set", only ? toCheck.length === only.size : toCheck.length === scenarioMeta.length, String(toCheck.length));
+    evalValue(`() => {
+      const difficulty = document.getElementById("difficultyFilter");
+      const topic = document.getElementById("topicFilter");
+      difficulty.value = "";
+      topic.value = "";
+      difficulty.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }`);
+    for (const meta of toCheck) {
+      try {
+        await verifyScenario(meta);
+      } catch (error) {
+        check(`${meta.id}: verification threw`, false, error && error.message ? error.message : String(error));
+      }
+    }
 
     const finalNetwork = resourceCheck();
     check("final network still has no Java source URL", finalNetwork.javaNames.length === 0, JSON.stringify(finalNetwork.javaNames));

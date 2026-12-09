@@ -71,7 +71,7 @@
     worker: null,
     activeRun: null,
     debriefVisible: false,
-    debriefSaved: false,
+    historyId: null,
     fileProtocol: false,
     workerResources: []
   };
@@ -287,7 +287,7 @@
     state.baseRun = null;
     state.changeRun = null;
     state.debriefVisible = false;
-    state.debriefSaved = false;
+    state.historyId = null;
     state.savedImplement = readDraft(scenario.id, "implement");
     state.diagnosisText = readStorage(diagnosisKey(scenario.id)) || "";
     writeStorage(KEYS.selected, scenario.id);
@@ -497,10 +497,7 @@
     state.debriefVisible = true;
     renderAll();
     var scoring = scoreSession();
-    if (!state.debriefSaved) {
-      saveHistory(scoring);
-      state.debriefSaved = true;
-    }
+    saveHistory(scoring);
     renderDebrief(scoring);
     els.debrief.hidden = false;
     announce("Debrief ready. Score " + scoring.score + " out of 100. " + scoring.grade + ".");
@@ -680,8 +677,8 @@
     var history = loadHistory();
     var base = summarizeRun(state.baseRun);
     var change = summarizeRun(state.changeRun);
-    history.unshift({
-      id: Date.now(),
+    var record = {
+      id: state.historyId,
       scenarioId: state.scenario.id,
       title: state.scenario.title,
       roundType: state.scenario.roundType,
@@ -692,7 +689,23 @@
       change: change,
       hintsUsed: state.hintsUsed,
       diagnosis: scoring.diagnosis ? { matched: scoring.diagnosis.matched, total: scoring.diagnosis.total } : null
-    });
+    };
+    var existing = -1;
+    if (state.historyId !== null) {
+      for (var index = 0; index < history.length; index += 1) {
+        if (history[index].id === state.historyId) {
+          existing = index;
+          break;
+        }
+      }
+    }
+    if (existing === -1) {
+      record.id = Date.now();
+      state.historyId = record.id;
+      history.unshift(record);
+    } else {
+      history[existing] = record;
+    }
     writeStorage(KEYS.history, JSON.stringify(history.slice(0, 20)));
   }
 
@@ -1052,7 +1065,7 @@
   }
 
   function resetEditor() {
-    if (!state.scenario) return;
+    if (!state.scenario || state.phaseIndex >= 4) return;
     var phase = currentPhase();
     var source = phase === "change" && state.scenario.changeRequest
       ? state.scenario.changeRequest.starterCode
@@ -1143,7 +1156,7 @@
     state.changeRun = null;
     state.savedImplement = null;
     state.diagnosisText = "";
-    state.debriefSaved = false;
+    state.historyId = null;
     els.editor.value = state.scenario.starterCode;
     els.diagnosisInput.value = "";
     els.hintLog.textContent = "";
@@ -1197,7 +1210,7 @@
 
     els.editor.addEventListener("input", function () {
       ensureTimerStarted();
-      if (state.scenario) writeDraft(state.scenario.id, currentPhase(), els.editor.value);
+      saveCurrentDraft();
     });
     els.editor.addEventListener("keydown", function (event) {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {

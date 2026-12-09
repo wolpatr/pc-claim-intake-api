@@ -63,8 +63,8 @@ live coding and debugging page for real Java practice lives at `quiz/live.html`:
 CheerpJ on first use, compiles and runs the simulator's coding and debugging exercises locally
 (design rounds stay in the simulator), scores with
 the same rubric, and offers a download fallback. Its first run fetches the Java runtime from the
-leaningtech CDN; the visitor's source and the tests stay in the browser, and the page keeps AI
-off and has no API-key field. All pages are also published to GitHub Pages at
+leaningtech CDN; the visitor's source and the tests stay in the browser, and the page uses no AI
+and has no API-key field. All pages are also published to GitHub Pages at
 <https://wolpatr.github.io/pc-claim-intake-api/> (the exam is at
 <https://wolpatr.github.io/pc-claim-intake-api/exam.html> and live coding at
 <https://wolpatr.github.io/pc-claim-intake-api/live.html>); see [`docs/public-quiz.md`](docs/public-quiz.md)

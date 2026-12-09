@@ -461,7 +461,7 @@ async function main() {
     check("privacy note says source stays in the browser", /stay in this browser/i.test(initial.privacy));
     check("privacy note discloses the CDN", /cjrtnc\.leaningtech\.com/i.test(initial.privacy));
     check("privacy note says hidden tests are visible", /hidden tests are visible/i.test(initial.privacy));
-    check("privacy note says AI stays off", /AI stays off/i.test(initial.privacy));
+    check("privacy note says no AI is involved", /no AI at all/i.test(initial.privacy));
     check("footer credits CheerpJ", /Built with CheerpJ/.test(initial.credit));
     check("footer has the licence note", /Community licence/i.test(initial.credit) && /cheerpj\.com\/docs\/licensing/i.test(initial.credit));
     check("no password field exists", initial.passwordFields === 0, String(initial.passwordFields));

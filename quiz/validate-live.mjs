@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const scenarios = require("./live-scenarios.js");
 const download = require("./live-download.js");
+const scoring = require("./live-scoring.js");
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const scenarioDir = path.join(here, "..", "interview-sim", "scenarios");
@@ -145,6 +146,72 @@ function checkScenarios() {
   });
 }
 
+function passingRun(tests) {
+  return {
+    compiled: true,
+    results: (tests || []).map((test) => ({ name: test.name, passed: true }))
+  };
+}
+
+function perfectInput(scenario, elapsed) {
+  const clarifyMatched = {};
+  (scenario.clarifyingQuestions || []).forEach((question) => {
+    clarifyMatched[question.id] = true;
+  });
+  const notesKeywords = (scenario.rubric || [])
+    .filter((item) => item.type === "notes")
+    .flatMap((item) => item.keywords || []);
+  const diagnosisKeywords = scenario.diagnosis ? scenario.diagnosis.keywords || [] : [];
+  return {
+    scenario,
+    baseRun: passingRun(scenario.hiddenTests),
+    changeRun: passingRun(scenario.changeRequest && scenario.changeRequest.hiddenTests),
+    clarifyMatched,
+    hintsUsed: 0,
+    evidence: notesKeywords.join(" "),
+    diagnosisText: diagnosisKeywords.join(" "),
+    elapsed: elapsed || {}
+  };
+}
+
+function overBudgetElapsed(scenario) {
+  const elapsed = {};
+  Object.keys(scenario.phaseTimes || {}).forEach((key) => {
+    if (key !== "debrief") elapsed[key] = Number(scenario.phaseTimes[key]) * 60 * 2;
+  });
+  return elapsed;
+}
+
+function checkScoring() {
+  const list = scenarios && Array.isArray(scenarios.scenarios) ? scenarios.scenarios : [];
+  list.forEach((scenario) => {
+    const fast = scoring.scoreSession(perfectInput(scenario, {}));
+    check(`scoring (${scenario.id}): a fast perfect run scores 100`, fast.score === 100, String(fast.score));
+
+    const efficiencyWeight = (scenario.rubric || [])
+      .filter((item) => item.type === "efficiency")
+      .reduce((sum, item) => sum + Number(item.weight || 0), 0);
+    if (!efficiencyWeight) {
+      check(`scoring (${scenario.id}): has no efficiency criterion`, !fast.criteria.some((item) => item.type === "efficiency"));
+      return;
+    }
+
+    const slow = scoring.scoreSession(perfectInput(scenario, overBudgetElapsed(scenario)));
+    const fastEfficiency = fast.criteria.find((item) => item.type === "efficiency");
+    const slowEfficiency = slow.criteria.find((item) => item.type === "efficiency");
+    check(`scoring (${scenario.id}): efficiency is fully earned on a timely run`,
+      Boolean(fastEfficiency) && fastEfficiency.value === 1 && fastEfficiency.met === true, JSON.stringify(fastEfficiency));
+    check(`scoring (${scenario.id}): efficiency is zero when over budget`,
+      Boolean(slowEfficiency) && slowEfficiency.value === 0 && slowEfficiency.met === false, JSON.stringify(slowEfficiency));
+    check(`scoring (${scenario.id}): over budget lowers the score by the efficiency weight`,
+      fast.score - slow.score === efficiencyWeight, `${fast.score} - ${slow.score} vs ${efficiencyWeight}`);
+    const otherFast = fast.criteria.filter((item) => item.type !== "efficiency");
+    const otherSlow = slow.criteria.filter((item) => item.type !== "efficiency");
+    check(`scoring (${scenario.id}): elapsed does not change the other sources`,
+      JSON.stringify(otherFast) === JSON.stringify(otherSlow));
+  });
+}
+
 function checkZipEntryNames(scenario) {
   const files = download.buildFiles(scenario);
   const names = files.map((file) => file.name);
@@ -211,6 +278,7 @@ function checkZip(scenario) {
 }
 
 checkScenarios();
+checkScoring();
 if (scenarios && Array.isArray(scenarios.scenarios)) {
   scenarios.scenarios.forEach((scenario) => {
     checkZip(scenario);

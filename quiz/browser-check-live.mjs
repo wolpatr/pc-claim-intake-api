@@ -400,6 +400,11 @@ async function verifyScenario(meta) {
   check(`${label}: debrief opens`, debriefOpened === true && !debrief.hidden);
   check(`${label}: rubric renders ${meta.rubricCount} rows`, debrief.rubric.length === meta.rubricCount, String(debrief.rubric.length));
   check(`${label}: debrief scores`, /^\d+$/.test(debrief.score), debrief.score);
+  if (meta.efficiencyCriterion) {
+    const row = debrief.rubric.find((item) => item[0] === meta.efficiencyCriterion);
+    check(`${label}: efficiency is scored on a timely run`,
+      Boolean(row) && row[3] === "met" && Number(row[2]) > 0, JSON.stringify(row));
+  }
   if (meta.diagnosis) {
     const coverage = /Matched (\d+) of (\d+)/.exec(debrief.diagnosis);
     check(`${label}: diagnosis keywords cover the note`,
@@ -687,6 +692,7 @@ async function main() {
       baseCount: scenario.hiddenTests.length,
       changeCount: scenario.changeRequest ? scenario.changeRequest.hiddenTests.length : 0,
       rubricCount: scenario.rubric.length,
+      efficiencyCriterion: (scenario.rubric.find((item) => item.type === "efficiency") || {}).criterion || "",
       reproduction: Boolean(scenario.reproductionNote),
       diagnosis: Boolean(scenario.diagnosis),
       keywords: scenario.diagnosis ? scenario.diagnosis.keywords : [],

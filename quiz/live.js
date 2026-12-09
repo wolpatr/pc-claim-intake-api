@@ -15,6 +15,7 @@
     ? window.LiveScenarios.scenarios
     : [];
   var DOWNLOAD = window.LiveDownload || null;
+  var SCORING = window.LiveScoring || null;
 
   var PHASE_SETS = {
     coding: [
@@ -32,16 +33,6 @@
       { key: "debrief", label: "Debrief", short: "Debrief" }
     ]
   };
-
-  var HINT_SCORES = [1, 0.8, 0.6, 0.4];
-  var NOTE_THRESHOLD = 0.6;
-  var SOURCE_THRESHOLD = 0.75;
-  var GRADE_BANDS = [
-    { min: 85, label: "Strong hire signal" },
-    { min: 70, label: "Solid, with gaps" },
-    { min: 50, label: "Developing" },
-    { min: 0, label: "Needs another pass" }
-  ];
 
   var LOAD_TIMEOUT_MS = 4 * 60 * 1000;
   var RUN_TIMEOUT_MS = 30 * 1000;
@@ -155,49 +146,6 @@
   function roundTypeLabel(roundType) {
     if (roundType === "debugging") return "Debugging";
     return "Coding";
-  }
-
-  function normalizeEvidence(text) {
-    return String(text || "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim()
-      .split(" ")
-      .filter(Boolean)
-      .map(stemToken)
-      .join(" ");
-  }
-
-  function stemToken(word) {
-    if (word.length > 4 && word.endsWith("ing")) return word.slice(0, -3);
-    if (word.length > 4 && word.endsWith("ed")) return word.slice(0, -2);
-    if (word.length > 3 && word.endsWith("ies")) return word.slice(0, -3) + "y";
-    if (word.length > 4 && /(?:ss|us|is|x|z|ch|sh)es$/.test(word)) return word.slice(0, -2);
-    if (word.length > 3 && word.endsWith("s") && !/(?:ss|us|is)$/.test(word)) return word.slice(0, -1);
-    return word;
-  }
-
-  function keywordCoverage(text, keywords) {
-    var haystack = " " + normalizeEvidence(text) + " ";
-    var list = (keywords || []).map(normalizeEvidence).filter(Boolean);
-    if (!normalizeEvidence(text) || !list.length) return { matched: 0, total: list.length, value: 0 };
-    var matched = 0;
-    list.forEach(function (keyword) {
-      if (haystack.indexOf(" " + keyword + " ") !== -1) matched += 1;
-    });
-    return { matched: matched, total: list.length, value: matched / list.length };
-  }
-
-  function criterionThreshold(type) {
-    return type === "notes" || type === "diagnosis" ? NOTE_THRESHOLD : SOURCE_THRESHOLD;
-  }
-
-  function gradeForPercentage(value) {
-    var percentage = Number.isFinite(Number(value)) ? Number(value) : 0;
-    for (var index = 0; index < GRADE_BANDS.length; index += 1) {
-      if (percentage >= GRADE_BANDS[index].min) return GRADE_BANDS[index].label;
-    }
-    return GRADE_BANDS[GRADE_BANDS.length - 1].label;
   }
 
   function renderProse(container, text) {
@@ -589,14 +537,6 @@
     els.debriefTitle.focus();
   }
 
-  function ratio(run) {
-    if (!run || !run.compiled || !Array.isArray(run.results) || !run.results.length) return 0;
-    var passed = run.results.filter(function (test) {
-      return test.passed;
-    }).length;
-    return passed / run.results.length;
-  }
-
   function summarizeRun(run) {
     if (!run) return { passed: 0, total: 0, compiled: false, ran: false };
     if (!run.compiled) return { passed: 0, total: Array.isArray(run.results) ? run.results.length : 0, compiled: false, ran: false };
@@ -609,66 +549,16 @@
   }
 
   function scoreSession() {
-    var baseRatio = ratio(state.baseRun);
-    var changeRatio = ratio(state.changeRun);
-    var expectedTopics = Math.max(1, (state.scenario.clarifyingQuestions || []).length);
-    var clarifyRatio = Math.min(1, Object.keys(state.clarifyMatched).length / expectedTopics);
-    var hintRatio = HINT_SCORES[Math.min(state.hintsUsed, HINT_SCORES.length - 1)];
-    var evidence = els.editor.value + "\n" + state.diagnosisText;
-    var diagnosisText = state.diagnosisText;
-    var sources = {
-      tests: baseRatio,
-      change: changeRatio,
-      clarify: clarifyRatio,
-      hints: hintRatio
-    };
-
-    var criteria = (state.scenario.rubric || []).map(function (item) {
-      var value;
-      var coverage = null;
-      if (item.type === "notes") {
-        coverage = keywordCoverage(evidence, item.keywords || []);
-        value = coverage.value;
-      } else if (item.type === "diagnosis") {
-        coverage = keywordCoverage(diagnosisText, state.scenario.diagnosis ? state.scenario.diagnosis.keywords : []);
-        value = coverage.value;
-      } else {
-        value = sources[item.type] !== undefined ? sources[item.type] : 0;
-      }
-      var threshold = criterionThreshold(item.type);
-      return {
-        id: item.id,
-        criterion: item.criterion,
-        weight: item.weight,
-        strongAnswer: item.strongAnswer,
-        type: item.type,
-        value: value,
-        coverage: coverage,
-        earned: Math.round(item.weight * value * 10) / 10,
-        met: value >= threshold
-      };
+    return SCORING.scoreSession({
+      scenario: state.scenario,
+      baseRun: state.baseRun,
+      changeRun: state.changeRun,
+      clarifyMatched: state.clarifyMatched,
+      hintsUsed: state.hintsUsed,
+      evidence: els.editor.value + "\n" + state.diagnosisText,
+      diagnosisText: state.diagnosisText,
+      elapsed: state.elapsed
     });
-    var score = Math.round(criteria.reduce(function (sum, item) {
-      return sum + item.earned;
-    }, 0));
-    var missed = criteria.filter(function (item) {
-      return !item.met;
-    }).map(function (item) {
-      return item.criterion;
-    });
-    return {
-      score: score,
-      grade: gradeForPercentage(score),
-      criteria: criteria,
-      missed: missed,
-      baseRatio: baseRatio,
-      changeRatio: changeRatio,
-      clarifyRatio: clarifyRatio,
-      hintRatio: hintRatio,
-      diagnosis: state.scenario.roundType === "debugging"
-        ? keywordCoverage(diagnosisText, state.scenario.diagnosis ? state.scenario.diagnosis.keywords : [])
-        : null
-    };
   }
 
   function renderDebrief(scoring) {
@@ -1119,12 +1009,12 @@
   }
 
   function bestClarifyMatch(text) {
-    var normalized = " " + normalizeEvidence(text) + " ";
+    var normalized = " " + SCORING.normalizeEvidence(text) + " ";
     if (!normalized.trim() || !state.scenario) return null;
     var best = null;
     (state.scenario.clarifyingQuestions || []).forEach(function (question) {
       var matched = (question.keywords || []).filter(function (keyword) {
-        return normalized.indexOf(" " + normalizeEvidence(keyword) + " ") !== -1;
+        return normalized.indexOf(" " + SCORING.normalizeEvidence(keyword) + " ") !== -1;
       }).length;
       if (matched > 0 && (!best || matched > best.matched)) {
         best = { question: question, matched: matched };

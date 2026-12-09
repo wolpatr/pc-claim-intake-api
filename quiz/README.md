@@ -52,8 +52,8 @@ simulator, not on this page.
   timeout stops the worker and the page stays responsive. The console shows
   PASS/FAIL/TIMEOUT and the captured Java output.
 - Scoring uses the scenario rubric and grade bands: base and change tests,
-  clarification coverage, hint use, and diagnosis keyword coverage on debugging
-  rounds.
+  clarification coverage, hint use, time discipline against the phase budgets,
+  and diagnosis keyword coverage on debugging rounds.
 - Drafts and history use only the `pc-claim-live.*` `localStorage` keys. The debrief
   shows the rubric, tests, diagnosis score, reference solution, and a focused retry.
 - **Download this exercise** builds a ZIP with the sources, tests, reference,

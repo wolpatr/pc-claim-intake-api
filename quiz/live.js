@@ -388,6 +388,9 @@
     els.debriefBtn.disabled = state.runBusy || phase === "debrief";
     els.changeBox.hidden = phase !== "change" || !state.scenario.changeRequest;
     els.diagnosisPanel.hidden = state.scenario.roundType !== "debugging" || phase === "debrief";
+    els.diagnosisInput.disabled = phase === "debrief";
+    els.clarifyInput.disabled = phase === "debrief";
+    els.clarifyForm.querySelector('button[type="submit"]').disabled = phase === "debrief";
     els.briefHeading.textContent = phase === "brief" ? phases()[0].label : "Exercise";
     els.phaseName.textContent = phases()[state.phaseIndex].label;
     els.fileLabel.textContent = phase === "change" && state.scenario.changeRequest
@@ -1041,7 +1044,7 @@
 
   function submitClarify(event) {
     event.preventDefault();
-    if (!state.scenario) return;
+    if (!state.scenario || state.phaseIndex >= 4) return;
     var text = els.clarifyInput.value.trim();
     if (!text) return;
     ensureTimerStarted();
@@ -1219,6 +1222,7 @@
       }
     });
     els.diagnosisInput.addEventListener("input", function () {
+      if (state.phaseIndex >= 4) return;
       ensureTimerStarted();
       state.diagnosisText = els.diagnosisInput.value;
       if (state.scenario) writeStorage(diagnosisKey(state.scenario.id), state.diagnosisText);

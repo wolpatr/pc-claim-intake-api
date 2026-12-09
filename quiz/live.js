@@ -390,6 +390,7 @@
     els.diagnosisPanel.hidden = state.scenario.roundType !== "debugging" || phase === "debrief";
     els.diagnosisInput.disabled = phase === "debrief";
     els.clarifyInput.disabled = phase === "debrief";
+    els.editor.readOnly = phase === "debrief";
     els.clarifyForm.querySelector('button[type="submit"]').disabled = phase === "debrief";
     els.briefHeading.textContent = phase === "brief" ? phases()[0].label : "Exercise";
     els.phaseName.textContent = phases()[state.phaseIndex].label;
@@ -1115,14 +1116,20 @@
     els.editor.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  function runNeedsRetry(run) {
+    if (!run) return false;
+    if (!run.compiled) return true;
+    return Array.isArray(run.results) && run.results.some(function (test) {
+      return !test.passed;
+    });
+  }
+
   function retryFailedTests() {
     if (!state.scenario || state.runBusy) return;
-    var changeFailed = state.changeRun && state.changeRun.compiled
-      && state.changeRun.results.some(function (test) { return !test.passed; });
-    var baseFailed = state.baseRun && state.baseRun.compiled
-      && state.baseRun.results.some(function (test) { return !test.passed; });
+    var changeFailed = runNeedsRetry(state.changeRun);
+    var baseFailed = runNeedsRetry(state.baseRun);
     if (!changeFailed && !baseFailed) {
-      announce("Run the tests first; a failed suite gives the retry a target.");
+      announce("No failing run is saved. Run the tests or choose another option.");
       return;
     }
     els.debrief.hidden = true;

@@ -5,17 +5,34 @@
  * Run from the repository root:
  *   node quiz/validate-live.mjs
  *
- * It checks the scenario contract (two end-to-end rounds, tests, change
- * request, reference, rubric, hints, diagnosis) and the downloadable ZIP
+ * It checks the scenario contract (every coding and debugging round, tests,
+ * change request, reference, rubric, hints, diagnosis) and the downloadable ZIP
  * contents. The page's behavior, including the Java fixtures compiling and
  * running in the browser, is covered by quiz/browser-check-live.mjs.
  */
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
+import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const scenarios = require("./live-scenarios.js");
 const download = require("./live-download.js");
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const scenarioDir = path.join(here, "..", "interview-sim", "scenarios");
+
+function expectedScenarioIds() {
+  const ids = [];
+  for (const file of readdirSync(scenarioDir).filter((name) => name.endsWith(".json")).sort()) {
+    const parsed = JSON.parse(readFileSync(path.join(scenarioDir, file), "utf8"));
+    const roundType = parsed.roundType === "debugging" || parsed.roundType === "design" ? parsed.roundType : "coding";
+    if (roundType === "design") continue;
+    ids.push(parsed.id);
+  }
+  return ids;
+}
 
 const errors = [];
 const checks = [];
@@ -106,9 +123,18 @@ function checkScenario(scenario, index) {
 function checkScenarios() {
   check("live-scenarios exports an object", scenarios && typeof scenarios === "object");
   const list = scenarios && Array.isArray(scenarios.scenarios) ? scenarios.scenarios : [];
-  check("ships at least two scenarios", list.length >= 2, String(list.length));
+  const expected = expectedScenarioIds();
+  check("ships every coding and debugging scenario from interview-sim", list.length === expected.length,
+    `${list.length} live vs ${expected.length} expected`);
+  const liveIds = new Set(list.map((scenario) => scenario && scenario.id).filter(Boolean));
+  expected.forEach((id) => {
+    check(`scenario "${id}" is bundled`, liveIds.has(id));
+  });
   check("ships one coding round", list.some((scenario) => scenario.roundType === "coding"));
   check("ships one debugging round", list.some((scenario) => scenario.roundType === "debugging"));
+  check("ships the full difficulty spread",
+    ["Beginner", "Associate", "Intermediate", "Senior", "Consultant"].every((level) => list.some((scenario) => scenario.difficulty === level)));
+  check("excludes design rounds", list.every((scenario) => scenario.roundType !== "design"));
   const ids = new Set();
   list.forEach((scenario, index) => {
     checkScenario(scenario, index);

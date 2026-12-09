@@ -18,6 +18,11 @@ click downloads the Java runtime (several MB) from `cjrtnc.leaningtech.com`; the
 for later runs. The visitor's Java source and the bundled tests stay in the browser. The page has
 no analytics, accounts, AI, or API-key field.
 
+The picker offers every coding and debugging exercise from the local simulator, filtered by
+difficulty (Beginner through Consultant) and by topic, with each exercise's title and tagline.
+Design rounds stay in the simulator. The page restarts the Java worker when you switch exercises,
+which releases CheerpJ's WebAssembly memory while still serving the runtime from the browser cache.
+
 The page is a practice tool. The hidden tests ship inside the page and are visible in DevTools.
 It scores with the same rubric as the local simulator and offers a download fallback (a ZIP with
 the sources, tests, reference, and local `javac`/`java` commands).
